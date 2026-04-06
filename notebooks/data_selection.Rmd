@@ -1,0 +1,52 @@
+---
+title: "data_selection"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+library(here)
+```
+
+# load interim data 
+
+```{r}
+nba_data <- read.csv(here("data", "interim", "nba_merged_stats_24_25.csv"))
+nba_data
+```
+
+# calculate 40% of data to meet requirements
+```{r}
+set.seed(2024)
+expl_size <- floor(0.40 * nrow(nba_data))
+paste("40% of data is", expl_size, "rows")
+```
+
+# randomly sample row numbers for expoloration set
+```{r}
+expl_indices <- sample(seq_len(nrow(nba_data)), size = expl_size)
+```
+
+#create seperate datasets
+```{r}
+exploration_set <- nba_data[expl_indices, ] %>% select(-"X")
+head(exploration_set)
+```
+
+
+```{r}
+confirmation_set <- nba_data[-expl_indices, ] %>% select(-"X")
+head(confirmation_set)
+```
+
+#confirm splitting is accurate
+```{r}
+paste("Exploration Data Row Count:", nrow(exploration_set))
+paste("Confirmation Data Row Count:", nrow(confirmation_set))
+
+```
+```{r}
+write_csv(exploration_set, here("data", "processed", "nba_exploration_data.csv"))
+write_csv(confirmation_set, here("data", "processed", "nba_confirmation_data.csv"))
+```
+
