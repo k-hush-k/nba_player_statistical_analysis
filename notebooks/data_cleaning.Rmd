@@ -1,0 +1,48 @@
+---
+title: "data_selection"
+output: html_document
+---
+
+
+```{r}
+library(tidyverse)
+library(here)
+
+```
+
+# import data
+```{r}
+nba_data <- read.csv(here("data", "raw", "nba-player-stats-season-2425.csv"))
+nba_demographics <- read.csv(here("data", "external", "nba_players.csv"))
+head(nba_data)
+head(nba_demographics)
+```
+
+# group by player to have cross-sectional information
+
+```{r}
+player_stats_aggregated <- nba_data %>%
+  group_by(Player) %>%
+  summarize(
+    Team = first(Tm),                                      # Keep the first team listed
+    across(where(is.numeric), ~ mean(.x, na.rm = TRUE))    # Average all numeric columns
+  ) %>%
+  ungroup()
+
+head(player_stats_aggregated)
+
+```
+# add player demographics from seperate dataset
+```{r}
+final_data <- player_stats_aggregated %>%
+  inner_join(nba_demographics, by = c("Player" = "fullName"))%>%
+  rename_with(toupper) %>%
+  select(-c("FIRSTNAME", "LASTNAME", "ID", "X"))
+head(final_data)
+```
+# export to interim data
+
+```{r}
+write.csv(final_data, here("data", "interim", "nba_merged_stats_24_25.csv"))
+```
+
