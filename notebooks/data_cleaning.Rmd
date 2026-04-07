@@ -1,48 +1,145 @@
 ---
-title: "data_selection"
-output: html_document
+title: "Data Pre-processing"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
 ---
+# Data Pre-Processing
 
+## 1. Environment Setup
+
+In this initial stage, we load the necessary R libraries for data manipulation, string processing, and file path management.
 
 ```{r}
 library(tidyverse)
 library(here)
-
+library(stringi)
+library(readr)
 ```
 
-# import data
+---
+
+## 2. Data Ingestion
+
+We ingest two primary data sources for this analysis. The goal is to combine high-frequency performance data with static player attributes.
+
+### 2.1 Load Primary Game Logs (Season 24/25)
+
+This dataset contains game-by-game statistics for every player in the league for the current season.
+
 ```{r}
 nba_data <- read.csv(here("data", "raw", "nba-player-stats-season-2425.csv"))
+head(nba_data)
+```
+
+### 2.2 Load External Demographics
+
+This supplementary dataset provides the bio-information (Age, Height, Weight, Salary) necessary for our study on the relationship between age and usage.
+
+```{r}
 nba_demographics <- read.csv(here("data", "external", "nba_players.csv"))
+head(nba_demographics)
+```
+
+---
+
+## 3. Data Cleaning & Normalization
+
+Directly joining these datasets often fails due to inconsistent string formatting (e.g., "Luka Dončić" vs "Luka Doncic"). In this section, we standardize player identifiers.
+
+### 3.1 Feature Renaming
+
+We rename columns in the demographics set to align with our project's naming convention and select only the variables required for our regression analysis.
+
+```{r}
+
+nba_demographics <- nba_demographics %>%
+  rename(Player = fullName, Weight = displayWeight, Height = displayHeight, Age = age, Salary = salary) %>%
+  select(Player, Weight, Height, Age, Salary) %>%
+  arrange(Player)
+
+# Verify the change
+colnames(nba_demographics)
+```
+
+### 3.2 String Standardization (MatchName)
+
+To maximize join accuracy, we create a MatchName column in both datasets. This function strips accents, removes suffixes (Jr., III, etc.), and standardizes case to ensure a "fuzzy-free" matching process.
+
+```{r}
+clean_names <- function(x) {
+  x %>%
+    stri_trans_general("Latin-ASCII") %>% # Removes accents
+    toupper() %>%                         # Standardizes case
+    gsub("\\b(JR|III|II|IV|SR)\\b", "", .) %>% # Removes suffixes
+    gsub("[[:punct:]]", "", .) %>%        # Removes dots (A.J. -> AJ)
+    trimws()                              # Removes extra spaces
+}
+
+nba_data$MatchName <- clean_names(nba_data$Player)
+nba_demographics$MatchName <- clean_names(nba_demographics$Player)
+```
+
+```{r}
 head(nba_data)
 head(nba_demographics)
 ```
 
-# group by player to have cross-sectional information
+---
+
+## 4. Aggregation and Feature Engineering
+
+In this stage, we transform the raw game-level observations into a cross-sectional dataset suitable for seasonal analysis. This step is critical for normalizing player performance before merging with demographic data.
+
+
+### 4.1 Cross-Sectional Summarization
+We aggregate the data by player to calculate average performance metrics across the 2024-25 season.
+
+* **Multi-Column Averaging:** Using `across(where(is.numeric), ...)` allows us to efficiently calculate mean values for all performance metrics (Minutes, Points, etc.) in a single pass.
+* **Team Assignment:** We use `first(Tm)` to capture the player's primary team affiliation for the season.
+* **Threshold:** Players must have appeared in at least **20 games**.
+* **Rationale:** This removes "outlier" data from players on 10-day contracts or those who only appeared in garbage time. This ensures our model reflects consistent rotation players and reduces noise in our age-performance correlation.
 
 ```{r}
 player_stats_aggregated <- nba_data %>%
-  group_by(Player) %>%
+  group_by(Player, MatchName) %>%
   summarize(
-    Team = first(Tm),                                      # Keep the first team listed
-    across(where(is.numeric), ~ mean(.x, na.rm = TRUE))    # Average all numeric columns
+    Team = first(Tm),
+    # Count the number of games played for each player
+    GamesPlayed = n(),       
+    # Calculate the average statistics for each player
+    across(where(is.numeric), ~ mean(.x, na.rm = TRUE)),
+    .groups = "drop"
   ) %>%
-  ungroup()
+  filter(GamesPlayed >= 20) 
 
 head(player_stats_aggregated)
 
 ```
-# add player demographics from seperate dataset
+
+---
+
+## 5. External Data Integration
+The final step in our pre-processing pipeline is to merge our aggregated performance stats with the external demographic data.
+
+### 5.1 Inner Join: Stats + Demographics
+We perform an inner_join using the MatchName key. This ensures that only players with both verified performance stats and verified demographic information (Age, Salary, etc.) are included in our final analytical set.
 ```{r}
 final_data <- player_stats_aggregated %>%
-  inner_join(nba_demographics, by = c("Player" = "fullName"))%>%
+  inner_join(nba_demographics, by = "MatchName")%>%
   rename_with(toupper) %>%
-  select(-c("FIRSTNAME", "LASTNAME", "ID", "X"))
+  select(- "MATCHNAME") %>%
+  rename(PLAYER = PLAYER.X)
+
 head(final_data)
 ```
-# export to interim data
 
+---
+
+## 6. Data Export
+To maintain a reproducible pipeline, the cleaned and merged dataset is exported to the interim data folder. This file serves as the "Ground Truth" for the upcoming modeling phases.
 ```{r}
-write.csv(final_data, here("data", "interim", "nba_merged_stats_24_25.csv"))
+write_csv(final_data, here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
 ```
 

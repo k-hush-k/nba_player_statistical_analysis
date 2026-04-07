@@ -1,7 +1,15 @@
 ---
-title: "exploration_and_modelling"
-output: html_document
+title: "Data Exploration and Modelling"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
 ---
+# Data Splitting
+
+## 1. Environment Setup
+
+In this initial stage, we load the necessary R libraries and cleaned datasets
 
 ```{r}
 library(tidyverse)
@@ -13,12 +21,22 @@ library(ggplot2)
 nba_exploration <- read.csv(here("data", "processed", "nba_exploration_data.csv"))
 head(nba_exploration)
 ```
-# build simple model
+
+---
+
+## 2. Simple Linear Regression Modeling
+
+We start with a Simple Linear Regression (SLR) model to establish a baseline relationship between our independent variable (AGE) and our dependent variable (MP).
+
+### 2.1 Model Estimation
+
 ```{r}
 mod <- lm(MP ~ AGE, data = nba_exploration)
 summary(mod)
 ```
-#visualizing the relationship
+
+### 2.2 Visualizing The Relationship
+
 ```{r}
 nba_exploration %>% 
   ggplot() +
