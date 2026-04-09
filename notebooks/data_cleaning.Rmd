@@ -5,6 +5,7 @@ output:
     toc: true
     toc_float: true
 ---
+
 # Data Pre-Processing
 
 ## 1. Environment Setup
@@ -18,7 +19,7 @@ library(stringi)
 library(readr)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 2. Data Ingestion
 
@@ -42,7 +43,7 @@ nba_demographics <- read.csv(here("data", "external", "nba_players.csv"))
 head(nba_demographics)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 3. Data Cleaning & Normalization
 
@@ -86,23 +87,23 @@ head(nba_data)
 head(nba_demographics)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 4. Aggregation and Feature Engineering
 
 In this stage, we transform the raw game-level observations into a cross-sectional dataset suitable for seasonal analysis. This step is critical for normalizing player performance before merging with demographic data.
 
-
 ### 4.1 Cross-Sectional Summarization
+
 We aggregate the data by player to calculate average performance metrics across the 2024-25 season.
 
-* **Multi-Column Averaging:** Using `across(where(is.numeric), ...)` allows us to efficiently calculate mean values for all performance metrics (Minutes, Points, etc.) in a single pass.
-* **Team Assignment:** We use `first(Tm)` to capture the player's primary team affiliation for the season.
-* **Threshold:** Players must have appeared in at least **20 games**.
-* **Rationale:** This removes "outlier" data from players on 10-day contracts or those who only appeared in garbage time. This ensures our model reflects consistent rotation players and reduces noise in our age-performance correlation.
+-   **Multi-Column Averaging:** Using `across(where(is.numeric), ...)` allows us to efficiently calculate mean values for all performance metrics (Minutes, Points, etc.) in a single pass.
+-   **Team Assignment:** We use `first(Tm)` to capture the player's primary team affiliation for the season.
+-   **Threshold:** Players must have appeared in at least **20 games**.
+-   **Rationale:** This removes "outlier" data from players on 10-day contracts or those who only appeared in garbage time. This ensures our model reflects consistent rotation players and reduces noise in our age-performance correlation.
 
 ```{r}
-player_stats_aggregated <- nba_data %>%
+player_stats_all <- nba_data %>%
   group_by(Player, MatchName) %>%
   summarize(
     Team = first(Tm),
@@ -111,20 +112,59 @@ player_stats_aggregated <- nba_data %>%
     # Calculate the average statistics for each player
     across(where(is.numeric), ~ mean(.x, na.rm = TRUE)),
     .groups = "drop"
-  ) %>%
-  filter(GamesPlayed >= 20) 
+  )
 
-head(player_stats_aggregated)
+head(player_stats_all)
 
 ```
 
----
+### 4.2 Games Played Filter Check
+
+Before applying the games-played threshold, we examine the distribution of games played across players. This helps show why we restrict the sample to players who appeared in at least 20 games.
+
+```{r}
+counts <- table(ifelse(player_stats_all$GamesPlayed >= 20, "20 or more", "Less than 20"))
+counts
+```
+
+
+```{r}
+ggplot(player_stats_all, aes(x = GamesPlayed)) +
+  geom_histogram(binwidth = 1) +
+  geom_vline(xintercept = 19.5, linetype = "dashed", color = "blue",linewidth = 1) +
+  labs(
+    title = "Distribution of Games Played",
+    x = "Games Played",
+    y = "Number of Players"
+  )
+```
+The dashed vertical line marks the 20-game cutoff used to define the final analytic sample.
+
+
+```{r}
+player_stats_aggregated <- player_stats_all %>%
+  filter(GamesPlayed >= 20)
+
+head(player_stats_aggregated)
+```
+
+```{r}
+nrow(player_stats_all)
+nrow(player_stats_aggregated)
+nrow(player_stats_all) -nrow(player_stats_aggregated)
+```
+
+
+------------------------------------------------------------------------
 
 ## 5. External Data Integration
+
 The final step in our pre-processing pipeline is to merge our aggregated performance stats with the external demographic data.
 
 ### 5.1 Inner Join: Stats + Demographics
+
 We perform an inner_join using the MatchName key. This ensures that only players with both verified performance stats and verified demographic information (Age, Salary, etc.) are included in our final analytical set.
+
 ```{r}
 final_data <- player_stats_aggregated %>%
   inner_join(nba_demographics, by = "MatchName")%>%
@@ -135,11 +175,19 @@ final_data <- player_stats_aggregated %>%
 head(final_data)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 6. Data Export
+
 To maintain a reproducible pipeline, the cleaned and merged dataset is exported to the interim data folder. This file serves as the "Ground Truth" for the upcoming modeling phases.
+
 ```{r}
 write_csv(final_data, here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
+```
+
+
+```{r}
+nrow(player_stats_aggregated)
+nrow(final_data)
 ```
 

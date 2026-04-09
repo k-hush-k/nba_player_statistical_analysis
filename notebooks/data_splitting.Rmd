@@ -5,6 +5,7 @@ output:
     toc: true
     toc_float: true
 ---
+
 # Data Splitting
 
 ## 1. Environment Setup
@@ -21,15 +22,15 @@ nba_data <- read.csv(here("data", "interim", "nba-player-stats-season-2425-clean
 nba_data
 ```
 
----
+------------------------------------------------------------------------
 
 ## 2. Partioning Strategy
 
 To prevent data leakage and ensure the validity of our final regression model, we split our data into an Exploration Set and a Confirmation Set.
 
-* **Exploration Set (40%):** Used for initial visualization, identifying trends between Player Age and Minutes Played, and refining our hypothesis.
+-   **Exploration Set (40%):** Used for initial visualization, identifying trends between Player Age and Minutes Played, and refining our hypothesis.
 
-* **Confirmation Set (60%):** Reserved strictly for the final validation of our statistical model to ensure findings are not the result of overfitting.
+-   **Confirmation Set (60%):** Reserved strictly for the final validation of our statistical model to ensure findings are not the result of overfitting.
 
 ### 2.1 Sample Calculation
 
@@ -41,13 +42,13 @@ expl_size <- floor(0.40 * nrow(nba_data))
 paste("40% of data is", expl_size, "rows")
 ```
 
----
+------------------------------------------------------------------------
 
 ## 3. Data Splitting
 
 We use random sampling to partition the row indices, ensuring that both sets are representative of the overall 2024-25 player population.
 
-### 3.1 Generating Indices 
+### 3.1 Generating Indices
 
 ```{r}
 expl_indices <- sample(seq_len(nrow(nba_data)), size = expl_size)
@@ -65,7 +66,7 @@ confirmation_set <- nba_data[-expl_indices, ]
 head(confirmation_set)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 4. Partition Validation
 
@@ -76,7 +77,43 @@ paste("Exploration Data Row Count:", nrow(exploration_set))
 paste("Confirmation Data Row Count:", nrow(confirmation_set))
 
 ```
----
+
+### 4.1 Age Distribution Across Splits
+The age distributions in the two sets look similar, although there are some small differences.
+```{r}
+split_age <- bind_rows(
+  exploration_set %>% mutate(Set = "Exploration"),
+  confirmation_set %>% mutate(Set = "Confirmation")
+)
+
+ggplot(split_age, aes(x = AGE, fill = Set)) +
+  geom_density(alpha = 0.3) +
+  labs(title = "Age Distribution Across Data Splits", 
+       x = "Age", 
+       y = "Density")
+```
+
+
+
+### 4.3 Minutes Played Distribution Across Splits
+The two sets look broadly similar, although there are some small differences, which is normal in a random split.
+```{r}
+split_mp <- bind_rows(
+  exploration_set %>% mutate(Set = "Exploration"),
+  confirmation_set %>% mutate(Set = "Confirmation")
+)
+
+ggplot(split_mp, aes(x = MP, fill = Set)) +
+  geom_density(alpha = 0.4) +
+  labs(title = "Minutes Played Distribution Across Data Splits",
+       x = "Minutes Played", 
+       y = "Density"
+  )
+```
+
+
+
+------------------------------------------------------------------------
 
 ## 5. Data Export
 
@@ -86,4 +123,3 @@ The final partitions are saved to the processed data folder.
 write_csv(exploration_set, here("data", "processed", "nba_exploration_data.csv"))
 write_csv(confirmation_set, here("data", "processed", "nba_confirmation_data.csv"))
 ```
-
