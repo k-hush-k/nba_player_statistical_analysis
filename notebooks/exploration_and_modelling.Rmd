@@ -74,3 +74,32 @@ stargazer(mod, mod2,
           dep.var.labels = "Minutes per game",
           star.cutoffs = c(0.05, 0.01, 0.001))
 ```
+## 4. Confirmation Set Analysis
+We rerun our models on the confirmation set to produce our final results.
+
+### 4.1 Load Confirmation Data
+```{r}
+nba_confirmation <- read.csv(here("data", "processed", "nba_confirmation_data.csv"))
+head(nba_confirmation)
+```
+
+### 4.2 Model Estimation on Confirmation Set
+```{r}
+mod1_final <- lm(MP ~ AGE, data = nba_confirmation)
+summary(mod1_final)
+```
+
+```{r}
+mod2_final <- lm(MP ~ AGE + I(AGE^2), data = nba_confirmation)
+summary(mod2_final)
+```
+
+### 4.3 Final Regression Table
+```{r}
+stargazer(mod1_final, mod2_final,
+          type = "text",
+          title = "Final Regression Results",
+          covariate.labels = c("Age", "Age squared"),
+          dep.var.labels = "Minutes per game",
+          star.cutoffs = c(0.05, 0.01, 0.001))
+```
