@@ -55,3 +55,22 @@ plot(nba_exploration$AGE, nba_exploration$MP)
 abline(mod)
 ```
 
+## 3. Polynomial Regression Modeling
+We extend our baseline model by including an age squared term to account for the non-linear relationship suggested by existing literature.
+
+### 3.1 Model Estimation
+```{r}
+mod2 <- lm(MP ~ AGE + I(AGE^2), data = nba_exploration)
+summary(mod2)
+```
+
+### 3.2 Comparing Models
+```{r}
+library(stargazer)
+stargazer(mod, mod2,
+          type = "text",
+          title = "Regression Results",
+          covariate.labels = c("Age", "Age squared"),
+          dep.var.labels = "Minutes per game",
+          star.cutoffs = c(0.05, 0.01, 0.001))
+```
