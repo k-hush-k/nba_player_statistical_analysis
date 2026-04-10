@@ -16,6 +16,7 @@ In this initial stage, we load the necessary R libraries and cleaned datasets
 library(tidyverse)
 library(here)
 library(ggplot2)
+library(dplyr)
 ```
 
 ```{r}
@@ -191,9 +192,7 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
     color = "Model",
     linetype = "Model"
   ) +
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+  theme(plot.title = element_text(hjust = 0.5))
 ```
 
 
@@ -219,10 +218,7 @@ ggplot(residual_df, aes(x = fitted, y = resid)) +
 ```
 
 ```{r fig.cap="Figure A2. Residuals versus fitted values for model 2. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
-residual_df2 <- data.frame(
-  fitted = fitted(mod2_final),
-  resid = resid(mod2_final)
-)
+residual_df2 <- data.frame(fitted = fitted(mod2_final), resid = resid(mod2_final))
 
 ggplot(residual_df2, aes(x = fitted, y = resid)) +
   geom_point(alpha = 0.3) +
@@ -233,9 +229,7 @@ ggplot(residual_df2, aes(x = fitted, y = resid)) +
     x = "Fitted Minutes per Game",
     y = "Residuals"
   ) +
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+  theme(plot.title = element_text(hjust = 0.5))
 
 
 ```
@@ -248,9 +242,7 @@ ggplot(nba_confirmation %>% drop_na(SALARY), aes(x = SALARY)) +
     x = "Salary",
     y = "Count"
   ) +
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+  theme(plot.title = element_text(hjust = 0.5))
 ```
 
 
@@ -286,9 +278,7 @@ ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
     x = "Player Age (years)",
     y = "Average Minutes per Game"
   ) +
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+  theme(plot.title = element_text(hjust = 0.5))
 ```
 
 ```{r}
@@ -345,6 +335,118 @@ model_results %>%
     adj_r_squared = round(adj_r_squared, 3)
   )
 ```
+## Salay effect 
 
-Age alone has a small positive relationship with minutes per game. But when salary is added, the age effect turns negative and is no longer statistically significant, and the model fits much better. 
-This may be an example of omitted variable bias, because age may be picking up part of the effect of salary or player status when salary is not included.
+In the age only model, the age coefficient is 0.339 and the p-value is 0.0176, which means that the relationship is statistically significant. However, the model explains very little of the variation in minutes (R² = 0.029). When salary is added, the age coefficient turns negative (-0.107) and is no longer statistically significant (p = 0.3257), while salary is strongly significant (p < 2e-16) and the model fit improves a lot (R² = 0.486). Using log salary gives an even better fit (R² = 0.552), and age is still not statistically significant (coefficient = -0.137, p = 0.1785). This may mean that the age effect in the simple model is partly explained by salary or player status.
+
+```{r}
+
+
+nba_age_avg <- nba_confirmation %>%
+  group_by(AGE) %>%
+  summarise(
+    mean_MP = mean(MP, na.rm = TRUE),
+    n = n()
+  ) %>%
+  arrange(AGE)
+
+ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "Average Minutes Played by Age (confirmation data)",
+    x = "Age",
+    y = "Average Minutes Played"
+  )
+```
+```{r}
+nba_age_avg <- nba_exploration %>%
+  group_by(AGE) %>%
+  summarise(
+    mean_MP = mean(MP, na.rm = TRUE),
+    n = n()
+  ) %>%
+  arrange(AGE)
+
+ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "Average Minutes Played by Age (exploration data)",
+    x = "Age",
+    y = "Average Minutes Played"
+  )
+```
+
+
+```{r}
+nba_age_2yr <- nba_confirmation %>%
+  mutate(age_group = paste0(floor(AGE / 2) * 2, "-", floor(AGE / 2) * 2 + 1)) %>%
+  group_by(age_group) %>%
+  summarise(
+    mean_MP = mean(MP, na.rm = TRUE),
+    n = n(),
+    age_mid = mean(AGE, na.rm = TRUE)
+  ) %>%
+  arrange(age_mid)
+
+ggplot(nba_age_2yr, aes(x = age_mid, y = mean_MP)) +
+  geom_line(alpha = 0.5) +
+  geom_point(aes(size = n), alpha = 0.8) +
+  geom_smooth(method = "lm", se = TRUE)+
+  geom_smooth(method = "loess", se = TRUE) +
+  scale_x_continuous(
+    breaks = nba_age_2yr$age_mid,
+    labels = nba_age_2yr$age_group
+  ) +
+  labs(
+    title = "Average Minutes Played by 2-Year Age Group",
+    x = "Age Group",
+    y = "Average Minutes Played",
+    size = "Number of Players"
+  )
+```
+```{r}
+nba_age_avg <- nba_exploration %>%
+  group_by(AGE) %>%
+  summarise(
+    mean_MP = mean(MP, na.rm = TRUE),
+    n = n()
+  ) %>%
+  arrange(AGE)
+
+ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
+  geom_line(alpha = 0.5) +
+  geom_point(aes(size = n), alpha = 0.8) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "Average Minutes Played by Age (exploration data)",
+    x = "Age",
+    y = "Average Minutes Played",
+    size = "Number of Players"
+  )
+```
+
+```{r}
+nba_age_avg <- nba_confirmation %>%
+  group_by(AGE) %>%
+  summarise(
+    mean_MP = mean(MP, na.rm = TRUE),
+    n = n()
+  ) %>%
+  arrange(AGE)
+
+ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
+  geom_line(alpha = 0.5) +
+  geom_point(aes(size = n), alpha = 0.8) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "Average Minutes Played by Age (confirmation data)",
+    x = "Age",
+    y = "Average Minutes Played",
+    size = "Number of Players"
+  )
+```
+
+
+
