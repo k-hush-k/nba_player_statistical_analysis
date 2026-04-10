@@ -115,7 +115,6 @@ player_stats_all <- nba_data %>%
   )
 
 head(player_stats_all)
-
 ```
 
 ### 4.2 Games Played Filter Check
@@ -169,7 +168,7 @@ We perform an inner_join using the MatchName key. This ensures that only players
 final_data <- player_stats_aggregated %>%
   inner_join(nba_demographics, by = "MatchName")%>%
   rename_with(toupper) %>%
-  select(- "MATCHNAME") %>%
+  select(- c("MATCHNAME", "PLAYER.Y")) %>%
   rename(PLAYER = PLAYER.X)
 
 head(final_data)
