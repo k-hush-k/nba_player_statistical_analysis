@@ -20,7 +20,7 @@ library(patchwork)
 
 ```{r}
 nba_data <- read.csv(here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
-nba_data
+head(nba_data, 10)
 ```
 
 ------------------------------------------------------------------------
@@ -81,45 +81,46 @@ paste("Confirmation Data Row Count:", nrow(confirmation_set))
 
 ### 4.1 Age Distribution Across Splits
 The age distributions in the two sets look similar, although there are some small differences.
-```{r}
+```{r fig.cap = "Figure 2. Kernel density plots of age for the exploration and confirmation sets."}
 split_age <- bind_rows(
   exploration_set %>% mutate(Set = "Exploration"),
   confirmation_set %>% mutate(Set = "Confirmation")
-)
+  )
 
 ggplot(split_age, aes(x = AGE, fill = Set)) +
   geom_density(alpha = 0.3) +
-  labs(title = "Age Distribution Across Data Splits", 
-       x = "Age", 
+  labs(x = "Age",
        y = "Density"
-       ) + theme(plot.title = element_text(hjust = 0.5))
+       )  + 
+  theme_bw() + 
+  theme(legend.position = c(0.9, 0.8), 
+        legend.background = element_rect(fill = "white", color = "black"))
 
 ```
-```{r}
+
+Age distributions in the confirmation and exploration sets (histogram style)
+```{r fig.cap = "Figure 2. Age distributions in the confirmation and exploration sets"}
 age_counts_confirm <- confirmation_set %>% count(AGE)
 age_counts_explore <- exploration_set %>% count(AGE)
 
 y_max <- max(c(age_counts_confirm$n, age_counts_explore$n))
 
 p1 <- ggplot(age_counts_confirm, aes(x = AGE, y = n)) +
-  geom_col() +
+  geom_col(fill = "gray80", color = "black") +
   labs(
     title = "Confirmation Set",
     x = "Age",
     y = "Count"
-  ) +
-  ylim(0, y_max) +
-  theme_minimal() + theme(plot.title = element_text(hjust = 0.5))
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+
 
 p2 <- ggplot(age_counts_explore, aes(x = AGE, y = n)) +
-  geom_col() +
+  geom_col(fill = "gray80", color = "black") +
   labs(
     title = "Exploration Set",
     x = "Age",
     y = "Count"
-  ) +
-  ylim(0, y_max) +
-  theme_minimal() + theme(plot.title = element_text(hjust = 0.5))
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 
 p1 + p2
 ```
@@ -128,7 +129,7 @@ p1 + p2
 
 ### 4.3 Minutes Played Distribution Across Splits
 The two sets look broadly similar, although there are some small differences, which is normal in a random split.
-```{r}
+```{r fig.cap = "Figure 3. Kernel density plots of minutes played (MP) for the exploration and confirmation sets."}
 split_mp <- bind_rows(
   exploration_set %>% mutate(Set = "Exploration"),
   confirmation_set %>% mutate(Set = "Confirmation")
@@ -136,10 +137,13 @@ split_mp <- bind_rows(
 
 ggplot(split_mp, aes(x = MP, fill = Set)) +
   geom_density(alpha = 0.4) +
-  labs(title = "Minutes Played Distribution Across Data Splits",
-       x = "Minutes Played", 
+  labs(x = "Minutes Played", 
        y = "Density"
-  )
+       ) +
+    theme(legend.position = c(0.9, 0.8), 
+        legend.background = element_rect(fill = "white", color = "black")) +
+  theme_bw()
+
 ```
 
 

@@ -127,15 +127,16 @@ counts
 ```
 
 
-```{r fig.cap = "Figure 1. Distribution of games played among NBA players in the 2024–25 season. The dashed vertical line marks the 20-game cutoff used to define the final analytic sample."}
+```{r fig.cap = "Figure 1. Distribution of games played among NBA players in the 2024–25 season. The dashed vertical line marks the 20-game cutoff used to define the analytic sample."}
 ggplot(player_stats_all, aes(x = GamesPlayed)) +
-  geom_histogram(binwidth = 1) +
+  geom_histogram(binwidth = 1, fill = "gray80", color = "black") +
   geom_vline(xintercept = 19.5, linetype = "dashed", color = "blue",linewidth = 1) +
   labs(
     title = "Distribution of Games Played",
     x = "Games Played",
     y = "Number of Players"
-  )
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+
 ```
 The dashed vertical line marks the 20-game cutoff used to define the final analytic sample.
 

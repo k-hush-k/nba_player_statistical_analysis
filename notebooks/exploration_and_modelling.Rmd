@@ -39,37 +39,31 @@ summary(mod)
 
 ### 2.2 Visualizing The Relationship
 
-Age distribution plot, Minutes per game distribution plot
+Age distribution plot, Minutes per game distribution plot. Most players are concentrated in their twenties, while minutes per game shows substantial variation across players.
 
 ```{r}
 library(patchwork)
 
 p1 <- ggplot(nba_exploration, aes(x = AGE)) +
-  geom_histogram(bins = 20) +
+  geom_histogram(bins = 20, fill = "gray80", color = "black") +
   labs(title = "Distribution of Player Age",
        x = "Age (years)",
        y = "Count"
-       )+
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+       ) +theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 
 p2 <- ggplot(nba_exploration, aes(x = MP)) +
-  geom_histogram(bins = 20) +
+  geom_histogram(bins = 20, fill = "gray80", color = "black") +
   labs(title = "Distribution of Minutes per Game",
        x = "Minutes per Game",
        y = "Count"
-       )+
-  theme(
-    plot.title = element_text(hjust = 0.5)
-  )
+       )+theme_bw() + theme(plot.title = element_text(hjust = 0.5)) 
 ```
 
-```{r fig.cap="Figure 1. Distributions of player age and minutes per game in the exploration set. Most players are concentrated in their twenties, while minutes per game shows substantial variation across players."}
+```{r fig.cap="Figure 4. Distributions of player age and minutes per game in the exploration set. "}
 p1 + p2
 ```
 
-```{r fig.cap="Figure 2. Relationship between player age and minutes per game in the exploration set. The fitted line suggests a modest positive association, although there is substantial variation across players."}
+```{r fig.cap="Figure 5. Relationship between player age and minutes per game in the exploration set. The fitted line suggests a modest positive association, although there is substantial variation across players."}
 nba_exploration %>% 
   ggplot() +
   aes(x = AGE, y = MP)+
@@ -80,7 +74,7 @@ nba_exploration %>%
     title = "Age vs. Minutes Per Game (Exploration Data)",
     x = "Player Age (years)",
     y = "Average Minutes Per Game"
-  )+
+  )+ theme_bw() +
   theme(plot.title = element_text(hjust = 0.5))
 ```
 
@@ -140,7 +134,7 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
   labs(title = "Quadratic Fit: Age and Minutes per Game (Confirmation Data)",
        x = "Player Age (years)",
        y = "Average Minutes per Game"
-       ) + theme(plot.title = element_text(hjust = 0.5))
+       ) + theme_bw()+ theme(plot.title = element_text(hjust = 0.5))
 
 ```
 
@@ -191,7 +185,7 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
     y = "Average Minutes per Game",
     color = "Model",
     linetype = "Model"
-  ) +
+  ) + theme_bw()+
   theme(plot.title = element_text(hjust = 0.5))
 ```
 
@@ -214,10 +208,10 @@ ggplot(residual_df, aes(x = fitted, y = resid)) +
   labs(title = "Residuals vs Fitted Values for Model 1 (Confirmation Data)",
        x = "Fitted Minutes per Game",
        y = "Residuals"
-       ) + theme(plot.title = element_text(hjust = 0.5))
+       ) + theme_bw()+ theme(plot.title = element_text(hjust = 0.5))
 ```
-
-```{r fig.cap="Figure A2. Residuals versus fitted values for model 2. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
+The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains.
+```{r fig.cap="Figure A2. Residuals versus fitted values for model 2 (Confirmation Data)."}
 residual_df2 <- data.frame(fitted = fitted(mod2_final), resid = resid(mod2_final))
 
 ggplot(residual_df2, aes(x = fitted, y = resid)) +
@@ -225,32 +219,69 @@ ggplot(residual_df2, aes(x = fitted, y = resid)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   theme_minimal() +
   labs(
-    title = "Residuals vs Fitted Values for Model 2 (Confirmation Data)",
     x = "Fitted Minutes per Game",
     y = "Residuals"
-  ) +
+  ) +theme_bw()+
   theme(plot.title = element_text(hjust = 0.5))
 
 
 ```
+NA Check
+
 ```{r}
-ggplot(nba_confirmation %>% drop_na(SALARY), aes(x = SALARY)) +
-  geom_histogram(bins = 30) +
-  theme_minimal() +
+sum(is.na(nba_confirmation$SALARY))
+sum(nba_confirmation$SALARY == 0, na.rm = TRUE)
+sum(nba_confirmation$SALARY < 0, na.rm = TRUE)
+```
+
+```{r fig.cap="Figure A3. Distribution of Salary (USD)"}
+salary_plot_data <- nba_confirmation %>%
+  filter(!is.na(SALARY), !is.na(MP), SALARY > 0)
+
+ggplot(salary_plot_data %>% drop_na(SALARY), aes(x = SALARY)) +
+  geom_histogram(bins = 30, fill = "gray80", color = "black") +
   labs(
-    title = "Distribution of Salary",
     x = "Salary",
     y = "Count"
+  ) + theme_bw()+theme(plot.title = element_text(hjust = 0.5))
+```
+
+```{r fig.cap="Figure A4-1. Scatterplot of salary and minutes per game in the confirmation sample."}
+
+ggplot(salary_plot_data %>% drop_na(SALARY, MP), aes(x = SALARY, y = MP)) +
+  geom_point(alpha = 0.6) +
+  labs(
+    x = "Salary (USD)",
+    y = "Minutes per Game"
   ) +
-  theme(plot.title = element_text(hjust = 0.5))
+  theme_bw()
+```
+```{r fig.cap="Figure A4-2. Scatterplot of salary and minutes per game in the confirmation sample, with salary shown on a log scale."}
+
+salary_plot_data <- salary_plot_data %>%
+  mutate(log_salary = log(SALARY))
+
+ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(
+    x = "Log Salary",
+    y = "Minutes per Game"
+  ) +
+  theme_bw()
+```
+
+```{r}
+salary_model_linear <- lm(MP ~ SALARY, data = salary_plot_data)
+salary_model_log <- lm(MP ~ log(SALARY), data = salary_plot_data)
+
+cat("Linear model R-squared:", summary(salary_model_linear)$r.squared, "\n")
+cat("Log model R-squared   :", summary(salary_model_log)$r.squared, "\n")
 ```
 
 
 
 ```{r}
-library(tidyverse)
-
-
 nba_salary_group <- nba_confirmation %>%
   select(AGE, MP, SALARY) %>%
   drop_na() %>%
@@ -267,18 +298,16 @@ table(nba_salary_group$salary_group)
 ```
 
 
-```{r}
+```{r fig.cap="Age and Minutes per Game by Salary Group"}
 ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.6) +
   geom_smooth(method = "lm", se = FALSE, color = "blue") +
   facet_wrap(~ salary_group) +
   theme_minimal() +
   labs(
-    title = "Age and Minutes per Game by Salary Group",
-    x = "Player Age (years)",
+    x = "Player Age",
     y = "Average Minutes per Game"
-  ) +
-  theme(plot.title = element_text(hjust = 0.5))
+  ) + theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 
 ```{r}
@@ -289,12 +318,12 @@ nba_salary_compare <- nba_confirmation %>%
   mutate(log_salary = log(SALARY))
 
 mod_base <- lm(MP ~ AGE, data = nba_salary_compare)
-mod_salary <- lm(MP ~ AGE + SALARY, data = nba_salary_compare)
-mod_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
+mod_age_salary <- lm(MP ~ AGE + SALARY, data = nba_salary_compare)
+mod_age_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
 
 summary(mod_base)
-summary(mod_salary)
-summary(mod_log_salary)
+summary(mod_age_salary)
+summary(mod_age_log_salary)
 ```
 
 ```{r}
@@ -302,28 +331,28 @@ model_results <- data.frame(
   model = c("AGE only", "AGE + SALARY", "AGE + log(SALARY)"),
   n = c(
     nobs(mod_base),
-    nobs(mod_salary),
-    nobs(mod_log_salary)
+    nobs(mod_age_salary),
+    nobs(mod_age_log_salary)
   ),
   age_coef = c(
     coef(mod_base)["AGE"],
-    coef(mod_salary)["AGE"],
-    coef(mod_log_salary)["AGE"]
+    coef(mod_age_salary)["AGE"],
+    coef(mod_age_log_salary)["AGE"]
   ),
   age_p_value = c(
     summary(mod_base)$coefficients["AGE", "Pr(>|t|)"],
-    summary(mod_salary)$coefficients["AGE", "Pr(>|t|)"],
-    summary(mod_log_salary)$coefficients["AGE", "Pr(>|t|)"]
+    summary(mod_age_salary)$coefficients["AGE", "Pr(>|t|)"],
+    summary(mod_age_log_salary)$coefficients["AGE", "Pr(>|t|)"]
   ),
   r_squared = c(
     summary(mod_base)$r.squared,
-    summary(mod_salary)$r.squared,
-    summary(mod_log_salary)$r.squared
+    summary(mod_age_salary)$r.squared,
+    summary(mod_age_log_salary)$r.squared
   ),
   adj_r_squared = c(
     summary(mod_base)$adj.r.squared,
-    summary(mod_salary)$adj.r.squared,
-    summary(mod_log_salary)$adj.r.squared
+    summary(mod_age_salary)$adj.r.squared,
+    summary(mod_age_log_salary)$adj.r.squared
   )
 )
 
@@ -357,7 +386,7 @@ ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
     title = "Average Minutes Played by Age (confirmation data)",
     x = "Age",
     y = "Average Minutes Played"
-  )
+  )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 ```{r}
 nba_age_avg <- nba_exploration %>%
@@ -375,7 +404,7 @@ ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
     title = "Average Minutes Played by Age (exploration data)",
     x = "Age",
     y = "Average Minutes Played"
-  )
+  )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 
 
@@ -404,7 +433,7 @@ ggplot(nba_age_2yr, aes(x = age_mid, y = mean_MP)) +
     x = "Age Group",
     y = "Average Minutes Played",
     size = "Number of Players"
-  )
+  )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 ```{r}
 nba_age_avg <- nba_exploration %>%
@@ -424,7 +453,7 @@ ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
     x = "Age",
     y = "Average Minutes Played",
     size = "Number of Players"
-  )
+  )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 
 ```{r}
@@ -445,7 +474,7 @@ ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
     x = "Age",
     y = "Average Minutes Played",
     size = "Number of Players"
-  )
+  )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 
 
