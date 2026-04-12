@@ -149,7 +149,7 @@ stargazer(mod1_final, mod2_final,
           dep.var.labels = "Minutes per game",
           star.cutoffs = c(0.05, 0.01, 0.001))
 ```
-```{r fig.cap="Figure 4. Comparison of linear and quadratic fits for player age and minutes per game in the confirmation set. The fitted lines are nearly identical, suggesting little evidence of strong nonlinearity."}
+```{r fig.cap="Figure 1. Scatterplot of AGE and MP in the confirmation sample, with fitted linear regression line"}
 ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.1, size = 2.2) +
   geom_smooth(
@@ -165,28 +165,28 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
     formula = y ~ x + I(x^2),
     se = FALSE,
     linewidth = 1.2
-  ) +
-  scale_color_manual(
+  ) + scale_color_manual(name = NULL,
     values = c(
       "Model1 (linear fit)" = "blue",
       "Model2 (quadratic fit)" = "red"
     )
   ) +
-  scale_linetype_manual(
+  scale_linetype_manual(name = NULL,
     values = c(
       "Model1 (linear fit)" = "solid",
       "Model2 (quadratic fit)" = "dashed"
     )
   ) +
-  theme_minimal() +
   labs(
-    title = "Linear and Quadratic Fits: Age and Minutes per Game",
     x = "Player Age (years)",
-    y = "Average Minutes per Game",
-    color = "Model",
-    linetype = "Model"
-  ) + theme_bw()+
-  theme(plot.title = element_text(hjust = 0.5))
+    y = "Average Minutes per Game"
+  ) +
+  theme_bw() +
+  theme(
+    legend.position = c(0.97, 0.08),
+    legend.justification = c(1, 0),
+    legend.background = element_rect(fill = "white", color = "black")
+  )
 ```
 
 
@@ -264,11 +264,14 @@ salary_plot_data <- salary_plot_data %>%
 ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
   geom_point(alpha = 0.6) +
   geom_smooth(method = "lm", se = FALSE) +
-  labs(
-    x = "Log Salary",
-    y = "Minutes per Game"
+  scale_x_continuous(
+    breaks = log(c(2e6, 5e6, 1e7, 2e7, 5e7)),
+    labels = c("$2M", "$5M", "$10M", "$20M", "$50M")
   ) +
-  theme_bw()
+  labs(
+    x = "Salary (USD, log scale)",
+    y = "Minutes per Game"
+  ) + theme_bw()
 ```
 
 ```{r}
@@ -285,20 +288,24 @@ cat("Log model R-squared   :", summary(salary_model_log)$r.squared, "\n")
 nba_salary_group <- nba_confirmation %>%
   select(AGE, MP, SALARY) %>%
   drop_na() %>%
+  filter(SALARY > 0) %>%
   mutate(
     salary_group = ntile(SALARY, 3),
     salary_group = case_when(
       salary_group == 1 ~ "Low salary",
       salary_group == 2 ~ "Mid salary",
       salary_group == 3 ~ "High salary"
+    ),
+    salary_group = factor(
+      salary_group,
+      levels = c("Low salary", "Mid salary", "High salary")
     )
   )
-
 table(nba_salary_group$salary_group)
 ```
 
 
-```{r fig.cap="Age and Minutes per Game by Salary Group"}
+```{r fig.cap="Figure 2. Age and Minutes per Game by Salary Group"}
 ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.6) +
   geom_smooth(method = "lm", se = FALSE, color = "blue") +
@@ -368,6 +375,32 @@ model_results %>%
 
 In the age only model, the age coefficient is 0.339 and the p-value is 0.0176, which means that the relationship is statistically significant. However, the model explains very little of the variation in minutes (R² = 0.029). When salary is added, the age coefficient turns negative (-0.107) and is no longer statistically significant (p = 0.3257), while salary is strongly significant (p < 2e-16) and the model fit improves a lot (R² = 0.486). Using log salary gives an even better fit (R² = 0.552), and age is still not statistically significant (coefficient = -0.137, p = 0.1785). This may mean that the age effect in the simple model is partly explained by salary or player status.
 
+
+
+```{r fig.cap="Figure A3. Residuals versus fitted values for the model including age and log salary (Confirmation Data)."}
+
+mod_log_salary <- lm(
+  MP ~ AGE + log(SALARY),
+  data = nba_confirmation %>% filter(!is.na(SALARY), SALARY > 0)
+)
+
+residual_df3 <- data.frame(
+  fitted = fitted(mod_log_salary),
+  resid = resid(mod_log_salary)
+)
+
+ggplot(residual_df3, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  theme_minimal() +
+  labs(
+    x = "Fitted Minutes per Game",
+    y = "Residuals"
+  ) +
+  theme_bw() +
+  theme(plot.title = element_text(hjust = 0.5))
+```
+
 ```{r}
 
 
@@ -388,6 +421,8 @@ ggplot(nba_age_avg, aes(x = AGE, y = mean_MP)) +
     y = "Average Minutes Played"
   )+ theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
+
+
 ```{r}
 nba_age_avg <- nba_exploration %>%
   group_by(AGE) %>%
