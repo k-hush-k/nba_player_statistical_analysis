@@ -1,6 +1,8 @@
 ---
 title: "Data Splitting"
-output: 
+output:
+  pdf_document:
+    toc: true
   html_document:
     toc: true
     toc_float: true
@@ -20,7 +22,9 @@ library(patchwork)
 
 ```{r}
 nba_data <- read.csv(here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
+
 head(nba_data, 10)
+
 ```
 
 ------------------------------------------------------------------------
