@@ -242,7 +242,7 @@ salary_plot_data <- nba_confirmation %>%
 ggplot(salary_plot_data %>% drop_na(SALARY), aes(x = SALARY)) +
   geom_histogram(bins = 30, fill = "gray80", color = "black") +
   labs(
-    x = "Salary",
+    x = "Salary (USD)",
     y = "Count"
   ) + theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
