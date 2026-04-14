@@ -375,11 +375,6 @@ model_results %>%
 Age alone has a small positive relationship with minutes per game. But when salary is added, the age effect turns negative and is no longer statistically significant, and the model fits much better. 
 This may be an example of omitted variable bias, because age may be picking up part of the effect of salary or player status when salary is not included.
 
-Supporting evidence: 
-- The age-only model gives a positive and statistically significant age coefficient (0.339, p = 0.0176), but R² is very low (0.029). 
-- Once salary is added, the age coefficient becomes negative. It is no longer statistically significant (-0.107, p = 0.3257). The model fit also improves a lot (R² = 0.486). 
-- When we use log salary, the model fit improves even more (R² = 0.552). Age is still not statistically significant in that model (-0.137, p = 0.1785).
-
 
 ### Final Regression Table With All Models
 
