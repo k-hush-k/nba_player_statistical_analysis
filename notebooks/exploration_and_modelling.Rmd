@@ -209,7 +209,7 @@ ggplot(residual_df, aes(x = fitted, y = resid)) +
   geom_point(alpha = 0.3) +
   geom_hline(yintercept = 0, linetype = "dashed") +
 
-  labs(title = "Residuals vs Fitted Values for Model 1 (Confirmation Data)",
+  labs(title = "Residuals vs Fitted Values for Linear Model (Confirmation Data)",
        x = "Fitted Minutes per Game",
        y = "Residuals"
        ) +   theme_bw() + theme(plot.title = element_text(hjust = 0.5))
@@ -225,18 +225,10 @@ ggplot(residual_df2, aes(x = fitted, y = resid)) +
   geom_point(alpha = 0.3) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   labs(
-    title = "Residuals vs Fitted Values for Model 2 (Confirmation Data)",
+    title = "Residuals vs Fitted Values for Quadratic Model (Confirmation Data)",
     x = "Fitted Minutes per Game",
     y = "Residuals"
   ) +  theme_bw() + theme(plot.title = element_text(hjust = 0.5))
-```
-
-NA Check
-
-```{r}
-sum(is.na(nba_confirmation$SALARY))
-sum(nba_confirmation$SALARY == 0, na.rm = TRUE)
-sum(nba_confirmation$SALARY < 0, na.rm = TRUE)
 ```
 
 
@@ -306,7 +298,7 @@ nba_salary_group <- nba_confirmation %>%
 table(nba_salary_group$salary_group)
 ```
 
-```{r fig.cap="Figure 2. Age and Minutes per Game by Salary Group"}
+```{r fig.cap="Figure A3. Age and Minutes per Game by Salary Group"}
 ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.6) +
   geom_smooth(method = "lm", se = FALSE, color = "blue") +
@@ -331,6 +323,21 @@ mod_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
 summary(mod_base)
 summary(mod_salary)
 summary(mod_log_salary)
+```
+
+```{r fig.cap="Figure A3. Residuals versus fitted values for the AGE + log(SALARY) model. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
+residual_df3 <- data.frame(
+  fitted = fitted(mod_log_salary),
+  resid = resid(mod_log_salary))
+
+ggplot(residual_df3, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Residuals vs Fitted Values for AGE + log(SALARY) Model (Confirmation Data)",
+    x = "Fitted Minutes per Game",
+    y = "Residuals"
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 ```
 
 ```{r}
