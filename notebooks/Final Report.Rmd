@@ -1,5 +1,6 @@
 ---
 title: "Final Project Report"
+subtitle: "Github: \\url{https://github.com/mids-w203/final_project_w203}"
 author: "Team 2: Sahana Venkatesh, Rohan Maheshwari, Jake Hyunjoong Kim, Khushleen Kaur"
 date: "DSCI 203 Section 3 | Mar. 17. 2026"
 geometry: margin=1.5cm
@@ -190,9 +191,10 @@ The salary analysis suggests that salary is much more strongly related to minute
 
 ## Appendix
 
-**A1. Data source links:**\
-\* Performance metrics dataset: <https://www.kaggle.com/datasets/eduardopalmieri/nba-player-stats-season-2425>\
-\* Player demographics dataset: <https://www.kaggle.com/datasets/itsmesaikrishna/nba-player-2024-2025>
+**A1. Data source links:**
+
+* Performance metrics dataset: \url{https://www.kaggle.com/datasets/eduardopalmieri/nba-player-stats-season-2425}
+* Player demographics dataset: \url{https://www.kaggle.com/datasets/itsmesaikrishna/nba-player-2024-2025}
 
 ### A2. Model specifications tried
 
