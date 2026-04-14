@@ -1,0 +1,206 @@
+---
+title: "Final Project Report"
+author: "Team 2: Sahana Venkatesh, Rohan Maheshwari, Jake Hyunjoong Kim, Khushleen Kaur"
+date: "DSCI 203 Section 3 | Mar. 17. 2026"
+geometry: margin=1.5cm
+output: pdf_document
+header-includes:
+   - \renewcommand{\textfraction}{0.05}
+   - \renewcommand{\topfraction}{0.95}
+   - \renewcommand{\bottomfraction}{0.95}
+   - \renewcommand{\floatpagefraction}{0.35}
+   - \usepackage{float}
+   - \usepackage[font=small,labelfont=bf]{caption}
+---
+\newpage
+
+```{r setup, echo=FALSE, include=FALSE}
+library(tidyverse)
+library(here)
+library(ggplot2)
+library(patchwork)
+library(stargazer)
+
+knitr::opts_chunk$set(
+  fig.pos = "H",     
+  out.extra = ""     
+)
+```
+
+```{r echo=FALSE, include=FALSE}
+nba_exploration <- read.csv(here("data", "processed", "nba_exploration_data.csv"))
+nba_confirmation <- read.csv(here("data", "processed", "nba_confirmation_data.csv"))
+```
+
+## 1. Introduction
+This project looks at whether age is associated with average minutes played per game among NBA players in the 2024/25 regular season.  Minutes per game is a useful way to measure player usage, role, and how much a team relies on someone, while age is often tied to development, prime years, and decline. This question matters for coaches, analysts, and front offices because understanding how age relates to playing time can help with roster planning and workload management. Prior research also suggests that age matters in basketball performance and may not follow a simple straight-line pattern. Kalén et al. (2021) found age-related differences in NBA performance, while Xiao et al. (2025) argued that age and performance patterns may differ across career stages.Our project builds on that literature by focusing on minutes per game and testing whether the relationship with age is better described as linear or nonlinear. 
+
+## 2. Data Source and Preparation
+Our analysis utilizes two primary datasets to examine the relationship between a player's age and their utility in the 2024-25 NBA regular season. 
+
+* **Primary Game Logs:** The dataset contains game-by-game performance metrics for 562 players. 
+* **External Demographics:** A demographics dataset containing age, height, weight, and salary for 571 players. 
+
+### 2.1 Data Wrangling
+To prepare the data for regression analysis, we performed several cleaning, aggregation and joining steps to create a single dataset with player performance data and demographics. 
+
+* **Feature Derivation and Standardization:** Since player names frequently have inconsistent formatting (e.g. suffixes, accents, middle names etc), we derived a standardized "MatchName" in both datasets to ensure accurate integration. The performance metrics dataset was transformed into a cross-sectional format by deriving per game averages for each player across the season.During this aggregation, we also derived a "GamesPlayed" feature to count the total number of appearances for each individual player. 
+* **Data Filtering and Noise Reduction:** Using the newly derived "GamesPlayed" feature, we restricted our sample to players who appeared in at least 20 games, of the season. This eliminated outliers (temporary contracts, garbage time players etc), ensuring our model reflects players in consistent rotation. This resulted in a performance metrics dataset with 383 players. 
+* **Single Source of Truth:** To avoid creating multiple redundant datasets for modelling. We merged our filtered performance data with the demographic data using an inner join on our derived "MatchName" key. The combined dataset included performance metrics and demographic information on 345 players across the 2024-25 NBA regular season and served as the source of truth for subsequent analyses.
+* **Data Splitting Strategy:** Finally, to prevent data leakage we split our source of truth dataset. Using a set seed for reproducibility, we randomly divided it into a 40% exploration set(for initial visualization and strategy refinement) and a 60% confirmation set (for final model validation).
+
+### 2.2 Operationalization 
+
+**Outcome Variable: Player Usage and Stamina (Y)**
+
+* **Concept:** Measure a player's physical capability to stay on the floor and the coaching staff's reliance on them.
+* **Variable chosen:** Average Minutes Played Per Game (MP)
+* **Reasoning:** We considered alternative measures like Total Season Minutes (rejected because it conflates minor injuries with actual usage) and Games Started (rejected for being too binary). Ultimately, we selected MP because per-game minutes directly reflect a player's immediate stamina and rotational value. 
+* **Major Gaps:** A limitation of MP is that "garbage time" minutes can artificially deflate a player's true usage. To correct this and ensure data validity, we removed 179 observations of players with under 20 games, plus an additional 38 observations due to name-matching discrepancies during our merge.
+
+**Explanatory Variable: Physical Aging (X)** 
+
+* **Concept:** Measuring a player's career stage and biological decline in performance. Variable chosen: A player's chronological age (AGE)
+* **Reasoning:** We considered "Years in the League" but selected chronological AGE because it provides a more universal baseline for physical decline. Experience levels can vary wildly for players of the exact same age depending on whether they were drafted at 19 or 24. Major Gaps: A key limitation is that AGE ignores "basketball mileage." Because a 30-year-old with heavy playoff experience has more physical wear-and-tear than a 30-year-old career backup, our results may slightly understate the effects of decline for high-mileage veterans. 
+
+**Control Variables: Player Status and Team Investment** 
+
+* **Concept:** Measuring another factor that may also affect minutes per game and help us better separate the role of age from player status.
+* **Variable chosen:** A player's salary (SALARY) and logged salary (log(SALARY)) Reasoning: In the NBA, salary can act as a rough measure of player status, team investment, and expected role. Players with higher salaries are usually more likely to be important rotation players and receive more minutes. Because of that, salary may explain part of the relationship that might otherwise appear to be an age effect. We examined both SALARY and log(SALARY) because salaries are highly skewed, and the log version helps reduce the influence of a few very large contracts.
+* **Major Gaps:** A key limitation of SALARY is that it is not a perfect measure of current player value or role. It can also reflect things like past performance, contract timing, or team decisions. Some salary values were also missing, which meant fewer players could be included in the salary analysis.
+
+## 3. Data Visualization 
+Figure 1 shows the relationship between player age and average minutes per game in the confirmation sample. The linear and quadratic fitted lines are nearly identical, indicating little evidence of a nonlinear relationship. Although the overall trend is slightly positive, there are still large differences in minutes per game among players of the same age.  This suggests that age alone captures only a limited part of the overall pattern in playing time.  Figure 2 shows the relationship between log salary and average minutes per game. Visually, this relationship appears more linear than the relationship between age and minutes per game shown in Figure 1. This suggests that salary may be a useful additional variable in the supplementary analysis.
+
+```{r echo=FALSE, message=FALSE, fig.cap="\\small Comparison of linear and quadratic fits for player age and minutes per game in the confirmation set. The fitted lines are nearly identical, suggesting little evidence of strong nonlinearity.", fig.width=6, fig.height=4}
+
+ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
+  geom_point(alpha = 0.1, size = 2.2) +
+  geom_smooth(
+    aes(color = "Model1 (linear fit)", linetype = "Model1 (linear fit)"),
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    linewidth = 1.2
+  ) +
+  geom_smooth(
+    aes(color = "Model2 (quadratic fit)", linetype = "Model2 (quadratic fit)"),
+    method = "lm",
+    formula = y ~ x + I(x^2),
+    se = FALSE,
+    linewidth = 1.2
+  ) +
+  scale_color_manual(
+    values = c(
+      "Model1 (linear fit)" = "blue",
+      "Model2 (quadratic fit)" = "red"
+    )
+  ) +
+  scale_linetype_manual(
+    values = c(
+      "Model1 (linear fit)" = "solid",
+      "Model2 (quadratic fit)" = "dashed"
+    )
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Linear and Quadratic Fits: Age and Minutes per Game",
+    x = "Player Age (years)",
+    y = "Average Minutes per Game",
+    color = "Model",
+    linetype = "Model"
+  )
+```
+```{r echo=FALSE, message=FALSE, fig.cap=" Scatterplot of salary and minutes per game in the confirmation sample, with salary shown on a log scale.", fig.width=5, fig.height=3}
+
+salary_plot_data <- nba_confirmation %>%
+  filter(!is.na(SALARY), !is.na(MP), SALARY > 0) %>%
+  mutate(log_salary = log(SALARY))
+
+ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_x_continuous(
+    breaks = log(c(2e6, 5e6, 1e7, 2e7, 5e7)),
+    labels = c("$2M", "$5M", "$10M", "$20M", "$50M")
+  ) +
+  labs(
+    title = "Salary vs. Minutes Played",
+    x = "Salary (USD, log scale)",
+    y = "Minutes per Game"
+  ) + theme_bw()
+```
+
+## 4. Model Specification
+We began with a simple linear regression of minutes per game on age: $MP_{i}=\beta_{0}+\beta_{1}AGE_{i}+\epsilon_{i}$. This baseline model can describe the overall association between player age and average minutes per game. We then estimated a quadratic model: $MP_{i}=\beta_{0}+\beta_{1}AGE_{i}+\beta_{2}AG{E_{i}}^{2}+\epsilon_{i}$. This model was used to assess whether the relationship between age and minutes per game was curved rather than simple linear, Finally, to provide additional descriptive context, we also estimated a model including salary: $MP_{i}=\beta_{0}+\beta_{1}AGE_{i}+\beta_{2}log(SALARY_{i})+\epsilon_{i}$.
+Salary was highly skewed, so the log transformation was used to make the relationship easier to model and interpret.
+```{r, results = 'asis', echo=FALSE}
+
+nba_salary_compare <- nba_confirmation %>%
+  select(AGE, MP, SALARY) %>%
+  drop_na() %>%
+  filter(SALARY > 0) %>%
+  mutate(log_salary = log(SALARY))
+
+mod_salary <- lm(MP ~ AGE + SALARY, data = nba_salary_compare)
+mod_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
+mod1_final <- lm(MP ~ AGE, data = nba_confirmation)
+mod2_final <- lm(MP ~ AGE + I(AGE^2), data = nba_confirmation)
+
+stargazer(mod1_final, mod2_final, mod_salary, mod_log_salary,
+          type = "latex",
+          title = "Final Regression Results",
+          header = FALSE,
+          table.placement = "H",
+          covariate.labels = c("Age", "Age squared", "Salary", "Log(Salary)"),
+          dep.var.labels = "Minutes per game",
+          star.cutoffs = c(0.05, 0.01, 0.001),
+          font.size = "small",
+          column.sep.width = "1pt")
+```
+
+## 5. Model Assumptions 
+We assess the regression models by considering limitations, including independence, linearity, omitted variables, and residual patterns. Because our confirmation sample contains 207 player-level observations, we consider the sample large enough to support our analysis. The data are cross-sectional at the player level, so independence seems reasonable. However, it may not hold perfectly because players are grouped within teams and shared game environments. The linearity assumption also seems only partly reasonable for the age-only model, since players of the same age still differ a lot in minutes per game. Omitted variables such as player performance stats, injuries, position, and coaching decisions are also likely important, so the coefficients should be interpreted as descriptive associations rather than causal effects. Finally, to check the linearity assumption, we examined the residual plots. The residuals do not show a clear dominant pattern. This suggests that the models do not miss one obvious curved relationship.
+
+## 6. Results and Conclusions 
+In the exploration sample, the simple linear model showed a small positive relationship between age and minutes per game. The estimated age coefficient was 0.598, meaning each additional year was associated with 0.598 more minutes per game, which was statistically significant. The model fit, however, was weak with an $R^{2}$ of 0.083. We then tested a quadratic model by adding an age² term and found that the $R^{2}$ increased only from 0.083 to 0.088, and neither the age nor the age² term was individually significant. This suggested that there was little evidence of a strong nonlinear relationship between age and minutes per game. 
+
+In the confirmation sample, the estimated age coefficient was 0.352, so each additional year of age was associated with 0.352 more minutes per game, and the estimate was statistically significant. Still, the model had an $R^{2}$ of only 0.030, which shows that age by itself explains very little of the overall variation in playing time. The quadratic model again did not add much, with a nearly identical $R^{2}$ of 0.030 and the fitted linear and quadratic lines were almost the same.
+
+The salary analysis suggests that salary is much more strongly related to minutes per game than age. In the salary sample, the age-only model had an $R^{2}$ of 0.029 and an age coefficient of 0.339. But once salary was added, the age effect became statistically insignificant, while salary was strongly positive and improved the model fit. The model with age + salary had an $R^{2}$ of 0.486, and the model with age + log(salary) had an $R^{2}$ of 0.552. This suggests that the small positive age relationship may only partly reflect player status or role, with salary capturing much more of the variation in minutes per game.
+
+## 7. References 
+
+* [1] Kalén, A., Pérez-Ferreirós, A., Costa, P. B., & Rey, E. (2021). Effects of age on physical and technical performance in National Basketball Association (NBA) players. Research in Sports Medicine, 29(3), 277-288. https://doi.org/10.1080/15438627.2020.1809411 
+* [2] Xiao, Y., Wang, J., Li, W., Chen, J., Chang, N., Song, Y., & Xu, Z. (2025). Nonlinear age effects on basketball player performance: Insights from Kolmogorov-Arnold Networks in NBA data. Frontiers in Sports and Active Living, 7, 1693433. https://doi.org/10.3389/fspor.2025.1693433 
+
+\newpage
+## Appendix 
+
+**A1. Data source links:** Performance metrics dataset, Player demographics dataset
+
+**A2. Model specifications tried** 
+
+* **Model 1:** $MP \sim AGE$ — Baseline linear model.
+* **Model 2:** $MP \sim AGE + AGE^2$ — Tested for career-stage curvature.
+* **Model 3:** $MP \sim SALARY$ — Analyzed raw salary relationship.
+* **Model 4:** $MP \sim \log(SALARY)$ — Log-transformed to handle skew.
+* **Model 5:** $MP \sim AGE + SALARY$ — Multivariate test with raw salary.
+* **Model 6:** $MP \sim AGE + \log(SALARY)$ — Main model adjusting for compensation status.
+
+**A3. Residuals vs Fitted plots** 
+
+```{r echo=FALSE, fig.cap="Residuals versus fitted values for the AGE + log(SALARY) model. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
+residual_df3 <- data.frame(
+  fitted = fitted(mod_log_salary),
+  resid = resid(mod_log_salary))
+
+ggplot(residual_df3, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Residuals vs Fitted Values for AGE + log(SALARY) Model (Confirmation Data)",
+    x = "Fitted Minutes per Game",
+    y = "Residuals"
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
