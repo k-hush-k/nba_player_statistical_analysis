@@ -1,5 +1,5 @@
 ---
-title: "Data Splitting"
+title: "Data Mergering and Set Splitting"
 output:
   pdf_document:
     toc: true
@@ -21,15 +21,42 @@ library(patchwork)
 ```
 
 ```{r}
-nba_data <- read.csv(here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
+nba_data <- read.csv(here("data", "interim", "nba_data_cleaned.csv"))
+head(nba_data)
+```
+```{r}
+nba_demographics <- read.csv(here("data", "interim", "nba_demographics_cleaned.csv"))
+head(nba_demographics)
+```
 
-head(nba_data, 10)
 
+------------------------------------------------------------------------ 
+
+
+## 2. Data Integration
+
+The final step in our pre-processing pipeline is to merge our aggregated performance stats with the external demographic data.
+
+### 5.1 Inner Join: Stats + Demographics
+
+We perform an inner_join using the MatchName key. This ensures that only players with both verified performance stats and verified demographic information (Age, Salary, etc.) are included in our final analytical set.
+
+```{r}
+final_data <- nba_data %>%
+  inner_join(nba_demographics, by = "MatchName")%>%
+  rename_with(toupper) %>%
+  select(- c("MATCHNAME", "PLAYER.Y")) %>%
+  rename(PLAYER = PLAYER.X)
+
+head(final_data)
+```
+```{r}
+nrow(final_data)
 ```
 
 ------------------------------------------------------------------------
 
-## 2. Partioning Strategy
+## 3. Partioning Strategy
 
 To prevent data leakage and ensure the validity of our final regression model, we split our data into an Exploration Set and a Confirmation Set.
 
@@ -43,37 +70,37 @@ We set a seed to ensure that every member of the team generates the exact same s
 
 ```{r}
 set.seed(2024)
-expl_size <- floor(0.40 * nrow(nba_data))
+expl_size <- floor(0.40 * nrow(final_data))
 paste("40% of data is", expl_size, "rows")
 ```
 
 ------------------------------------------------------------------------
 
-## 3. Data Splitting
+## 4. Data Splitting
 
 We use random sampling to partition the row indices, ensuring that both sets are representative of the overall 2024-25 player population.
 
-### 3.1 Generating Indices
+### 4.1 Generating Indices
 
 ```{r}
-expl_indices <- sample(seq_len(nrow(nba_data)), size = expl_size)
+expl_indices <- sample(seq_len(nrow(final_data)), size = expl_size)
 ```
 
-### 3.2 Creating Subsets
+### 4.2 Creating Subsets
 
 ```{r}
-exploration_set <- nba_data[expl_indices, ]
+exploration_set <- final_data[expl_indices, ]
 head(exploration_set)
 ```
 
 ```{r}
-confirmation_set <- nba_data[-expl_indices, ]
+confirmation_set <- final_data[-expl_indices, ]
 head(confirmation_set)
 ```
 
 ------------------------------------------------------------------------
 
-## 4. Partition Validation
+## 5. Partition Validation
 
 Before exporting, we verify that the row counts align with our expectations and that no data was lost during the split.
 
@@ -83,9 +110,10 @@ paste("Confirmation Data Row Count:", nrow(confirmation_set))
 
 ```
 
-### 4.1 Age Distribution Across Splits
+### 5.1 Age Distribution Across Splits
+
 The age distributions in the two sets look similar, although there are some small differences.
-```{r fig.cap = "Figure 2. Kernel density plots of age for the exploration and confirmation sets."}
+```{r fig.cap = "Kernel density plots of age for the exploration and confirmation sets."}
 split_age <- bind_rows(
   exploration_set %>% mutate(Set = "Exploration"),
   confirmation_set %>% mutate(Set = "Confirmation")
@@ -103,7 +131,7 @@ ggplot(split_age, aes(x = AGE, fill = Set)) +
 ```
 
 Age distributions in the confirmation and exploration sets (histogram style)
-```{r fig.cap = "Figure 2. Age distributions in the confirmation and exploration sets"}
+```{r fig.cap = "Age distributions in the confirmation and exploration sets"}
 age_counts_confirm <- confirmation_set %>% count(AGE)
 age_counts_explore <- exploration_set %>% count(AGE)
 
@@ -131,9 +159,9 @@ p1 + p2
 
 
 
-### 4.3 Minutes Played Distribution Across Splits
+### 5.2 Minutes Played Distribution Across Splits
 The two sets look broadly similar, although there are some small differences, which is normal in a random split.
-```{r fig.cap = "Figure 3. Kernel density plots of minutes played (MP) for the exploration and confirmation sets."}
+```{r fig.cap = "Kernel density plots of minutes played (MP) for the exploration and confirmation sets."}
 split_mp <- bind_rows(
   exploration_set %>% mutate(Set = "Exploration"),
   confirmation_set %>% mutate(Set = "Confirmation")
@@ -154,7 +182,7 @@ ggplot(split_mp, aes(x = MP, fill = Set)) +
 
 ------------------------------------------------------------------------
 
-## 5. Data Export
+## 6. Data Export
 
 The final partitions are saved to the processed data folder.
 

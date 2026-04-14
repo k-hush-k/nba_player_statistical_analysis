@@ -25,18 +25,49 @@ library(readr)
 
 ## 2. Data Ingestion
 
-We ingest two primary data sources for this analysis. The goal is to combine high-frequency performance data with static player attributes.
+We ingest two primary data sources for this analysis. The goal is to combine high-frequency performance data with static player attributes. Since kaggle requires an API key to download directly from the URL, ensure that the files in the external (demographics) and raw(performance metrics) folder prior to beginning. 
 
-### 2.1 Load Primary Game Logs (Season 24/25)
+### 2.1 Download the data
+
+Downloading the performance metrics
+```{r}
+zip_path <- here("data", "raw", "nba-stats.zip")
+extract_dir <- here("data", "raw")
+
+url <- "https://www.kaggle.com/api/v1/datasets/download/eduardopalmieri/nba-player-stats-season-2425"
+
+download.file(url, 
+              destfile = zip_path, 
+              mode = "wb")
+
+unzip(zip_path, exdir = extract_dir)
+```
+
+Downloading the demographics data
+```{r}
+zip_path <- here("data", "external", "nba_demographics.zip")
+extract_dir <- here("data", "external")
+
+url <- "https://www.kaggle.com/api/v1/datasets/download/itsmesaikrishna/nba-player-2024-2025"
+
+download.file(url, 
+              destfile = zip_path, 
+              mode = "wb")
+
+unzip(zip_path, exdir = extract_dir)
+
+```
+
+
+### 2.2 Load Primary Game Logs (Season 24/25)
 
 This dataset contains game-by-game statistics for every player in the league for the current season.
-
 ```{r}
-nba_data <- read.csv(here("data", "raw", "nba-player-stats-season-2425.csv"))
+nba_data <- read.csv(here("data", "raw", "database_24_25.csv"))
 head(nba_data)
 ```
 
-### 2.2 Load External Demographics
+### 2.3 Load External Demographics
 
 This supplementary dataset provides the bio-information (Age, Height, Weight, Salary) necessary for our study on the relationship between age and usage.
 
@@ -129,7 +160,7 @@ counts
 ```
 
 
-```{r fig.cap = "Figure 1. Distribution of games played among NBA players in the 2024–25 season. The dashed vertical line marks the 20-game cutoff used to define the analytic sample."}
+```{r fig.cap = "Distribution of games played among NBA players in the 2024–25 season. The dashed vertical line marks the 20-game cutoff used to define the analytic sample."}
 ggplot(player_stats_all, aes(x = GamesPlayed)) +
   geom_histogram(binwidth = 1, fill = "gray80", color = "black") +
   geom_vline(xintercept = 19.5, linetype = "dashed", color = "blue",linewidth = 1) +
@@ -156,40 +187,14 @@ nrow(player_stats_aggregated)
 nrow(player_stats_all) -nrow(player_stats_aggregated)
 ```
 
-
 ------------------------------------------------------------------------
 
-## 5. External Data Integration
+## 5. Data Export
 
-The final step in our pre-processing pipeline is to merge our aggregated performance stats with the external demographic data.
-
-### 5.1 Inner Join: Stats + Demographics
-
-We perform an inner_join using the MatchName key. This ensures that only players with both verified performance stats and verified demographic information (Age, Salary, etc.) are included in our final analytical set.
+To maintain a reproducible pipeline, the cleaned datasets are exported to the interim data folder.
 
 ```{r}
-final_data <- player_stats_aggregated %>%
-  inner_join(nba_demographics, by = "MatchName")%>%
-  rename_with(toupper) %>%
-  select(- c("MATCHNAME", "PLAYER.Y")) %>%
-  rename(PLAYER = PLAYER.X)
-
-head(final_data)
-```
-
-------------------------------------------------------------------------
-
-## 6. Data Export
-
-To maintain a reproducible pipeline, the cleaned and merged dataset is exported to the interim data folder. This file serves as the "Ground Truth" for the upcoming modeling phases.
-
-```{r}
-write_csv(final_data, here("data", "interim", "nba-player-stats-season-2425-cleaned.csv"))
-```
-
-
-```{r}
-nrow(player_stats_aggregated)
-nrow(final_data)
+write_csv(player_stats_aggregated, here("data", "interim", "nba_data_cleaned.csv"))
+write_csv(nba_demographics, here("data", "interim", "nba_demographics_cleaned.csv"))
 ```
 

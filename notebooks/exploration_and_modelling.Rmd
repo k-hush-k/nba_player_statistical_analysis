@@ -1,13 +1,8 @@
-<<<<<<< HEAD
-
 ---
 title: "Data Exploration and Modelling"
-output:
-  pdf_document:
-    toc: true
-  html_document:
-    toc: true
-    toc_float: true
+output: pdf_document
+header-includes:
+   - \usepackage{float}
 ---
 
 # Data Exploration and Modelling
@@ -20,6 +15,15 @@ In this initial stage, we load the necessary R libraries and cleaned datasets
 library(tidyverse)
 library(here)
 library(ggplot2)
+library(patchwork)
+library(stargazer)
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  fig.pos = "H",     # Required graph setup for PDF knitting
+  out.extra = ""     
+)
 ```
 
 
@@ -41,13 +45,11 @@ mod <- lm(MP ~ AGE, data = nba_exploration)
 summary(mod)
 ```
 
-
 ### 2.2 Visualizing The Relationship
 
 Age distribution plot, Minutes per game distribution plot. Most players are concentrated in their twenties, while minutes per game shows substantial variation across players.
 
 ```{r}
-library(patchwork)
 
 p1 <- ggplot(nba_exploration, aes(x = AGE)) +
   geom_histogram(bins = 20, fill = "gray80", color = "black") +
@@ -64,10 +66,11 @@ p2 <- ggplot(nba_exploration, aes(x = MP)) +
        )+theme_bw() + theme(plot.title = element_text(hjust = 0.5)) 
 ```
 
-```{r fig.cap="Figure 1. Distributions of player age and minutes per game in the exploration set. Most players are concentrated in their twenties, while minutes per game shows substantial variation across players."}
+```{r fig.cap="Distributions of player age and minutes per game in the exploration set. Most players are concentrated in their twenties, while minutes per game shows substantial variation across players."}
 p1 + p2
 ```
-```{r fig.cap="Figure 2. Relationship between player age and minutes per game in the exploration set. The fitted line suggests a modest positive association, although there is substantial variation across players."}
+
+```{r fig.cap="Relationship between player age and minutes per game in the exploration set. The fitted line suggests a modest positive association, although there is substantial variation across players."}
 nba_exploration %>% 
   ggplot() +
   aes(x = AGE, y = MP)+
@@ -79,7 +82,7 @@ nba_exploration %>%
     y = "Average Minutes Per Game"
   )+ theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 ```
-
+------------------------------------------------------------------------
 
 ## 3. Polynomial Regression Modeling
 
@@ -94,16 +97,18 @@ summary(mod2)
 
 ### 3.2 Comparing Models
 
-```{r, results = 'asis'}
-library(stargazer)
+```{r, results='asis'}
+
 stargazer(mod, mod2,
           type = "latex",
+          header = FALSE,
+          table.placement = "H",
           title = "Regression Results",
           covariate.labels = c("Age", "Age squared"),
           dep.var.labels = "Minutes per game",
           star.cutoffs = c(0.05, 0.01, 0.001))
 ```
-
+------------------------------------------------------------------------
 
 ## 4. Confirmation Set Analysis
 
@@ -123,13 +128,11 @@ mod1_final <- lm(MP ~ AGE, data = nba_confirmation)
 summary(mod1_final)
 ```
 
-
-
 ```{r}
 mod2_final <- lm(MP ~ AGE + I(AGE^2), data = nba_confirmation)
 summary(mod2_final)
 ```
-```{r fig.cap="Figure 3. Quadratic fit for the relationship between player age and minutes per game in the confirmation set. The fitted curve shows little evidence of a strong nonlinear pattern."}
+```{r fig.cap="Quadratic fit for the relationship between player age and minutes per game in the confirmation set. The fitted curve shows little evidence of a strong nonlinear pattern."}
 
 ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.6) +
@@ -141,20 +144,19 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
 
 ```
 
-
-### 4.3 Final Regression Table
+### 4.3 Final Age Regression Table
 
 ```{r, results='asis'}
 stargazer(mod1_final, mod2_final,
           type = "latex",
-          title = "Final Regression Results",
+          header = FALSE,
+          table.placement = "H",
+          title = "Final Age Regression Results",
           covariate.labels = c("Age", "Age squared"),
           dep.var.labels = "Minutes per game",
           star.cutoffs = c(0.05, 0.01, 0.001))
 ```
-
-
-```{r fig.cap="Figure 4. Comparison of linear and quadratic fits for player age and minutes per game in the confirmation set. The fitted lines are nearly identical, suggesting little evidence of strong nonlinearity."}
+```{r fig.cap="Comparison of linear and quadratic fits for player age and minutes per game in the confirmation set. The fitted lines are nearly identical, suggesting little evidence of strong nonlinearity."}
 ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.1, size = 2.2) +
   geom_smooth(
@@ -193,47 +195,14 @@ ggplot(nba_confirmation, aes(x = AGE, y = MP)) +
   ) + theme(plot.title = element_text(hjust = 0.5))
 ```
 
+------------------------------------------------------------------------
 
-### Appendix
+## 5. Exploring Omitted Variable Bias
 
-The following residual diagnostic plots are provided for the final models estimated on the confirmation set.
-In both cases, the residuals appear broadly centered around zero with no strong visual pattern.
+### 5.1 Distribution of Salary
 
-```{r fig.cap="Figure A1. Residuals versus fitted values for the model 1. The residuals are broadly centered around zero, although substantial variation remains."}
-residual_df <- data.frame(
-  fitted = fitted(mod1_final),
-  resid = resid(mod1_final)
-)
-
-ggplot(residual_df, aes(x = fitted, y = resid)) +
-  geom_point(alpha = 0.3) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-
-  labs(title = "Residuals vs Fitted Values for Linear Model (Confirmation Data)",
-       x = "Fitted Minutes per Game",
-       y = "Residuals"
-       ) +   theme_bw() + theme(plot.title = element_text(hjust = 0.5))
-```
-
-```{r fig.cap="Figure A2. Residuals versus fitted values for model 2. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
-residual_df2 <- data.frame(
-  fitted = fitted(mod2_final),
-  resid = resid(mod2_final)
-)
-
-ggplot(residual_df2, aes(x = fitted, y = resid)) +
-  geom_point(alpha = 0.3) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(
-    title = "Residuals vs Fitted Values for Quadratic Model (Confirmation Data)",
-    x = "Fitted Minutes per Game",
-    y = "Residuals"
-  ) +  theme_bw() + theme(plot.title = element_text(hjust = 0.5))
-```
-
-
-```{r fig.cap="Figure A3. Distribution of Salary (USD)"}
-salary_plot_data <- nba_confirmation %>%
+```{r fig.cap="Distribution of Salary (USD)"}
+salary_plot_data <- nba_exploration %>%
   filter(!is.na(SALARY), !is.na(MP), SALARY > 0)
 
 ggplot(salary_plot_data %>% drop_na(SALARY), aes(x = SALARY)) +
@@ -244,42 +213,8 @@ ggplot(salary_plot_data %>% drop_na(SALARY), aes(x = SALARY)) +
   ) + theme_bw()+theme(plot.title = element_text(hjust = 0.5))
 ```
 
-```{r fig.cap="Figure A4-1. Scatterplot of salary and minutes per game in the confirmation sample."}
-
-ggplot(salary_plot_data %>% drop_na(SALARY, MP), aes(x = SALARY, y = MP)) +
-  geom_point(alpha = 0.6) +
-  scale_x_continuous(
-    breaks = c(1e7, 2e7, 3e7, 4e7, 5e7),
-    labels = c("$10M", "$20M", "$30M", "$40M", "$50M")
-  )+
-  geom_smooth(method = "lm", se = FALSE) +
-  geom_smooth(method = "lm", formula = y ~ log(x),  se = FALSE, color = "red") +
-  labs(
-    x = "Salary (USD)",
-    y = "Minutes per Game"
-  ) + theme_bw()
-```
-```{r fig.cap="Figure A4-2. Scatterplot of salary and minutes per game in the confirmation sample, with salary shown on a log scale."}
-
-salary_plot_data <- salary_plot_data %>%
-  mutate(log_salary = log(SALARY))
-
-ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
-  geom_point(alpha = 0.6) +
-  geom_smooth(method = "lm", se = FALSE) +
-  scale_x_continuous(
-    breaks = log(c(2e6, 5e6, 1e7, 2e7, 5e7)),
-    labels = c("$2M", "$5M", "$10M", "$20M", "$50M")
-  ) +
-  labs(
-    x = "Salary (USD, log scale)",
-    y = "Minutes per Game"
-  ) + theme_bw()
-```
-
-
 ```{r}
-nba_salary_group <- nba_confirmation %>%
+nba_salary_group <- nba_exploration %>%
   select(AGE, MP, SALARY) %>%
   drop_na() %>%
   filter(SALARY > 0) %>%
@@ -298,7 +233,7 @@ nba_salary_group <- nba_confirmation %>%
 table(nba_salary_group$salary_group)
 ```
 
-```{r fig.cap="Figure A3. Age and Minutes per Game by Salary Group"}
+```{r fig.cap="Age and Minutes per Game by Salary Group"}
 ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
   geom_point(alpha = 0.6) +
   geom_smooth(method = "lm", se = FALSE, color = "blue") +
@@ -309,8 +244,45 @@ ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
   ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 ```
 
+### 5.2 Salary vs Log(Salary)
+
+```{r fig.cap="Scatterplot of salary and minutes per game in the confirmation sample."}
+
+ggplot(salary_plot_data %>% drop_na(SALARY, MP), aes(x = SALARY, y = MP)) +
+  geom_point(alpha = 0.6) +
+  scale_x_continuous(
+    breaks = c(1e7, 2e7, 3e7, 4e7, 5e7),
+    labels = c("$10M", "$20M", "$30M", "$40M", "$50M")
+  )+
+  geom_smooth(method = "lm", se = FALSE) +
+  geom_smooth(method = "lm", formula = y ~ log(x),  se = FALSE, color = "red") +
+  labs(
+    x = "Salary (USD)",
+    y = "Minutes per Game"
+  ) + theme_bw()
+```
+```{r fig.cap=" Scatterplot of salary and minutes per game in the confirmation sample, with salary shown on a log scale."}
+
+salary_plot_data <- salary_plot_data %>%
+  mutate(log_salary = log(SALARY))
+
+ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_x_continuous(
+    breaks = log(c(2e6, 5e6, 1e7, 2e7, 5e7)),
+    labels = c("$2M", "$5M", "$10M", "$20M", "$50M")
+  ) +
+  labs(
+    x = "Salary (USD, log scale)",
+    y = "Minutes per Game"
+  ) + theme_bw()
+```
+
+### 5.3 Comparing the models
+
 ```{r}
-nba_salary_compare <- nba_confirmation %>%
+nba_salary_compare <- nba_exploration %>%
   select(AGE, MP, SALARY) %>%
   drop_na() %>%
   filter(SALARY > 0) %>%
@@ -323,21 +295,6 @@ mod_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
 summary(mod_base)
 summary(mod_salary)
 summary(mod_log_salary)
-```
-
-```{r fig.cap="Figure A3. Residuals versus fitted values for the AGE + log(SALARY) model. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
-residual_df3 <- data.frame(
-  fitted = fitted(mod_log_salary),
-  resid = resid(mod_log_salary))
-
-ggplot(residual_df3, aes(x = fitted, y = resid)) +
-  geom_point(alpha = 0.3) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(
-    title = "Residuals vs Fitted Values for AGE + log(SALARY) Model (Confirmation Data)",
-    x = "Fitted Minutes per Game",
-    y = "Residuals"
-  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
 ```
 
 ```{r}
@@ -382,13 +339,101 @@ model_results %>%
 Age alone has a small positive relationship with minutes per game. But when salary is added, the age effect turns negative and is no longer statistically significant, and the model fits much better. 
 This may be an example of omitted variable bias, because age may be picking up part of the effect of salary or player status when salary is not included.
 
+------------------------------------------------------------------------
 
-### Final Regression Table With All Models
+## 6. Model Confirmation
+
+### 6.1 Distribution of Salary In The Confirmation Set
+
+```{r fig.cap="Distribution of Salary (USD)"}
+salary_plot_data <- nba_confirmation %>%
+  filter(!is.na(SALARY), !is.na(MP), SALARY > 0)
+```
+
+```{r}
+nba_salary_group <- nba_confirmation %>%
+  select(AGE, MP, SALARY) %>%
+  drop_na() %>%
+  filter(SALARY > 0) %>%
+  mutate(
+    salary_group = ntile(SALARY, 3),
+    salary_group = case_when(
+      salary_group == 1 ~ "Low salary",
+      salary_group == 2 ~ "Mid salary",
+      salary_group == 3 ~ "High salary"
+    ),
+    salary_group = factor(
+      salary_group,
+      levels = c("Low salary", "Mid salary", "High salary")
+    )
+  )
+table(nba_salary_group$salary_group)
+```
+
+```{r fig.cap="Age and Minutes per Game by Salary Group"}
+ggplot(nba_salary_group, aes(x = AGE, y = MP)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, color = "blue") +
+  facet_wrap(~ salary_group) +
+  labs(
+    x = "Age and minutes per game by salary tier",
+    y = "Average Minutes per Game"
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
+
+### 6.2 Salary vs Log(Salary)
+
+```{r fig.cap="Scatterplot of salary and minutes per game in the confirmation sample."}
+
+ggplot(salary_plot_data %>% drop_na(SALARY, MP), aes(x = SALARY, y = MP)) +
+  geom_point(alpha = 0.6) +
+  scale_x_continuous(
+    breaks = c(1e7, 2e7, 3e7, 4e7, 5e7),
+    labels = c("$10M", "$20M", "$30M", "$40M", "$50M")
+  )+
+  geom_smooth(method = "lm", se = FALSE) +
+  geom_smooth(method = "lm", formula = y ~ log(x),  se = FALSE, color = "red") +
+  labs(
+    x = "Salary (USD)",
+    y = "Minutes per Game"
+  ) + theme_bw()
+```
+```{r fig.cap=" Scatterplot of salary and minutes per game in the confirmation sample, with salary shown on a log scale."}
+
+salary_plot_data <- salary_plot_data %>%
+  mutate(log_salary = log(SALARY))
+
+ggplot(salary_plot_data, aes(x = log_salary, y = MP)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_x_continuous(
+    breaks = log(c(2e6, 5e6, 1e7, 2e7, 5e7)),
+    labels = c("$2M", "$5M", "$10M", "$20M", "$50M")
+  ) +
+  labs(
+    x = "Salary (USD, log scale)",
+    y = "Minutes per Game"
+  ) + theme_bw()
+```
+
+### 6.3 Final Regression Table With All Models
 
 ```{r, results = 'asis'}
+
+nba_salary_compare <- nba_confirmation %>%
+  select(AGE, MP, SALARY) %>%
+  drop_na() %>%
+  filter(SALARY > 0) %>%
+  mutate(log_salary = log(SALARY))
+
+mod_salary <- lm(MP ~ AGE + SALARY, data = nba_salary_compare)
+mod_log_salary <- lm(MP ~ AGE + log_salary, data = nba_salary_compare)
+
 stargazer(mod1_final, mod2_final, mod_salary, mod_log_salary,
           type = "latex",
           title = "Final Regression Results",
+          header = FALSE,
+          table.placement = "H",
           covariate.labels = c("Age", "Age squared", "Salary", "Log(Salary)"),
           dep.var.labels = "Minutes per game",
           star.cutoffs = c(0.05, 0.01, 0.001),
@@ -396,6 +441,66 @@ stargazer(mod1_final, mod2_final, mod_salary, mod_log_salary,
           column.sep.width = "1pt")
 ```
 
+------------------------------------------------------------------------
+
+## Appendix
+
+\appendix
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{figure}{0}
+
+The following residual diagnostic plots are provided for the final models estimated on the confirmation set.
+In both cases, the residuals appear broadly centered around zero with no strong visual pattern.
+
+```{r fig.cap=" Residuals versus fitted values for the model 1. The residuals are broadly centered around zero, although substantial variation remains."}
+residual_df <- data.frame(
+  fitted = fitted(mod1_final),
+  resid = resid(mod1_final)
+)
+
+ggplot(residual_df, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+
+  labs(title = "Residuals vs Fitted Values for Linear Model (Confirmation Data)",
+       x = "Fitted Minutes per Game",
+       y = "Residuals"
+       ) +   theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
+
+```{r fig.cap="Residuals versus fitted values for model 2. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
+residual_df2 <- data.frame(
+  fitted = fitted(mod2_final),
+  resid = resid(mod2_final)
+)
+
+ggplot(residual_df2, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Residuals vs Fitted Values for Quadratic Model (Confirmation Data)",
+    x = "Fitted Minutes per Game",
+    y = "Residuals"
+  ) +  theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
+```{r fig.cap="Residuals versus fitted values for the AGE + log(SALARY) model. The residuals are broadly centered around zero, with no strong visual pattern, although substantial variation remains."}
+residual_df3 <- data.frame(
+  fitted = fitted(mod_log_salary),
+  resid = resid(mod_log_salary))
+
+ggplot(residual_df3, aes(x = fitted, y = resid)) +
+  geom_point(alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+    title = "Residuals vs Fitted Values for AGE + log(SALARY) Model (Confirmation Data)",
+    x = "Fitted Minutes per Game",
+    y = "Residuals"
+  ) + theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
 
 
->>>>>>> d009d3f (update: add final regression table with all models and switch to pdf knitting)
+
+
+
+
+
